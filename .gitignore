@@ -1,0 +1,16 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# 미션 규정: 생성 데이터는 저장소에 올리지 않는다
+/data/*.csv
+
+# Jupyter 체크포인트
+.ipynb_checkpoints/
