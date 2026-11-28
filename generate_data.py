@@ -3,6 +3,7 @@
 금지 라이브러리(OpenCV/Pillow) 없이 이미지 데이터를 NumPy 배열로 직접 생성한다.
 """
 import ast
+from pathlib import Path
 import numpy as np
 import pandas as pd
 
@@ -111,7 +112,7 @@ def generate_transactions(products: pd.DataFrame) -> pd.DataFrame:
         customer_id = rng.choice(customer_ids, p=customer_weight)
         product = products.iloc[int(rng.integers(0, len(products)))]
         qty = int(rng.integers(1, 5))
-        # 최근 거래가 더 많이 나오도록 지수 가중 오프셋 사용 (Recency 분포에 변화를 줌)
+        # 기간 초반 거래가 더 많이 나오도록 지수 분포 오프셋 사용 (Recency 분포에 변화를 줌)
         day_offset = int(rng.exponential(scale=120))
         day_offset = min(day_offset, 619)
         order_date = order_start + np.timedelta64(day_offset, 'D')
@@ -128,6 +129,7 @@ def generate_transactions(products: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
+    Path('data').mkdir(parents=True, exist_ok=True)
     products = generate_products()
     products.to_csv('data/products.csv', index=False)
     transactions = generate_transactions(products)
