@@ -8,12 +8,14 @@ Pillow, 자동 EDA 라이브러리는 사용하지 않는다.
 
 | 항목 | 버전 |
 |---|---|
-| Python | 3.12 (요구사항: 3.8 이상) |
-| numpy | 2.x |
-| pandas | 2.x |
-| matplotlib | 3.x |
-| seaborn | 0.13.x |
-| jupyter | 노트북 실행용 |
+| Python | 3.12 (프로젝트 최소 요구 버전: 3.12) |
+| numpy | 2.5.3 |
+| pandas | 3.0.6 |
+| matplotlib | 3.11.2 |
+| seaborn | 0.13.2 |
+| jupyter | 1.1.1 |
+
+위 라이브러리 버전은 `uv.lock`에 기록된 버전이다.
 
 ## 실행 방법
 
@@ -32,11 +34,11 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/analysis_re
 | 파일 | 건수 | 설명 |
 |---|---:|---|
 | `data/products.csv` | 1,200건 | 상품 마스터. 수치(price/stock_qty/rating), 범주(category/brand), 날짜(registered_date), 텍스트(product_name), 이미지 배열(image, 16x16x3 문자열 직렬화) 9개 컬럼 |
-| `data/transactions.csv` | 6,000건 | 거래 로그. customer_id/order_date/product_id/qty/amount. RFM 계산에 사용 |
+| `data/transactions.csv` | 6,000건 | 거래 로그. transaction_id/customer_id/order_date/product_id/qty/amount. RFM 계산에 사용 |
 
 이미지는 카테고리별 평균 밝기(예: beauty 밝게, electronics 어둡게)를 중심으로 노이즈를
 섞어 생성했다 — 실제 상품 이미지 톤의 차이를 흉내 내기 위함이다. `stock_qty`(4%),
-`rating`(5%)에는 의도적 결측치를, `price`에는 의도적 이상치(정상가의 6~10배, 약 10%)를
+`rating`(5%)에는 의도적 결측치를, `price`에는 의도적 이상치(정상가의 6~10배, 2%)를
 주입해 결측치 대치와 IQR 이상치 탐지 로직을 검증할 수 있게 했다.
 
 ## 아키텍처
@@ -59,7 +61,9 @@ flowchart LR
 순서로 메서드를 호출한다. 자세한 실행 과정과 시각화는
 [`notebooks/analysis_report.ipynb`](notebooks/analysis_report.ipynb)에 있다.
 
-## 비즈니스 인사이트
+## 비즈니스 인사이트 (합성 데이터 기반)
+
+아래 결과는 실제 고객이나 상품에 대한 검증이 아니라 합성 데이터에서 관찰한 패턴이다. 특히 이미지 밝기와 카테고리의 관계는 생성 규칙에 포함되어 있다.
 
 ### 인사이트 1 — Churned 세그먼트가 가장 크고 재구매 유도 여지가 크다
 
@@ -72,20 +76,20 @@ flowchart LR
 (검증) 이탈 원인(가격/배송/경쟁사 이용)을 구분할 설문 또는 이탈 전후 행동 로그가
 추가로 필요하다. 현재 데이터만으로는 "왜" 재구매가 끊겼는지 반증할 수 없다.
 
-### 인사이트 2 — VIP는 소수(31.2%)지만 1인당 매출이 압도적으로 크다
+### 인사이트 2 — VIP는 전체의 31.2%이며 1인당 매출이 압도적으로 크다
 
 (근거) VIP 123명(31.2%)의 평균 Monetary는 11,459,546원으로, Churned(2,337,867원)의
 약 4.9배다. R/F/M 평균 점수도 3.5~3.6으로 세 지표 모두 균형 있게 높다.
 (실행) VIP 대상 → 전용 상담 채널 + 구매액 기준 등급 혜택(무료배송 상한 상향, 우선
-입고 알림) → 소수 고객이 매출 대부분을 차지하는 구조이므로 이탈 방지가 곧 매출
+입고 알림) → 고객당 누적 구매액이 높은 그룹이므로 이탈 방지가 곧 매출
 방어다.
 (검증) VIP 1명 이탈 시 매출 손실 규모를 시뮬레이션하려면 고객별 생애가치(LTV)
 추정이 필요하며, 현재는 관측 기간(약 20개월)의 누적 매출만 알 수 있다.
 
 ### 인사이트 3 — 상품 이미지 밝기(`image_mean`)는 가격보다 카테고리를 더 잘 설명한다
 
-(근거) `price`와 `image_mean`의 상관계수는 -0.566이지만, 이는 두 변수가 모두
-`category`에 종속되어 나타나는 간접 상관이다 (예: electronics는 어둡고
+(근거) `price`와 `image_mean`의 상관계수는 -0.566이지만, 이는 생성 규칙상 두 변수가 모두
+`category`의 영향을 받는 간접 상관으로 해석할 수 있다 (예: electronics는 어둡고
 고가, beauty는 밝고 저가). 카테고리별 평균 밝기 차이는 약 150(beauty ≈207 vs
 electronics ≈60)로 가격보다 카테고리 구분에 더 직접적으로 쓸 수 있는 신호다.
 (실행) 상품 등록 QA 대상 → 신규 등록 이미지의 밝기 통계가 해당 카테고리 평균에서
