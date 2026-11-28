@@ -1,4 +1,5 @@
 """DataAnalyzer 핵심 로직에 대한 최소 회귀 테스트. `python -m unittest discover -s tests`로 실행."""
+import ast
 import sys
 import unittest
 from pathlib import Path
@@ -36,7 +37,7 @@ class DataAnalyzerTests(unittest.TestCase):
         self.assertAlmostEqual(self.analyzer.df.loc[1, 'price'], 9.0)
 
     def test_add_image_features_shapes(self):
-        self.analyzer.df['image'] = self.analyzer.df['image'].apply(eval)
+        self.analyzer.df['image'] = self.analyzer.df['image'].apply(ast.literal_eval)
         self.analyzer.df['image'] = self.analyzer.df['image'].apply(lambda v: np.array(v, dtype=np.uint8))
         result = self.analyzer.add_image_features()
         self.assertIn('image_mean', result.columns)
