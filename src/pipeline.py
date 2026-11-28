@@ -16,6 +16,18 @@ RFM_SEGMENT_RULES = [
 DEFAULT_SEGMENT = 'Regular'
 
 
+def quartile_score(values: pd.Series, reverse: bool = False) -> pd.Series:
+    """기존 사분위 점수화; 경계 중복 시 동점에 동일한 중간순위 점수를 부여한다."""
+    if values.empty:
+        return values.astype(int)
+    labels = [4, 3, 2, 1] if reverse else [1, 2, 3, 4]
+    try:
+        return pd.qcut(values, 4, labels=labels).astype(int)
+    except ValueError:
+        scores = np.ceil(4 * (values.rank(method='average') - 0.5) / len(values)).clip(1, 4).astype(int)
+        return 5 - scores if reverse else scores
+
+
 class DataAnalyzer:
     """상품(products) + 거래(transactions) 데이터를 받아 전처리, 피처 엔지니어링,
     RFM 세분화를 수행하는 분석 파이프라인."""
@@ -107,9 +119,9 @@ class DataAnalyzer:
         )
 
         # Recency는 작을수록 좋으므로 점수를 반대로 매긴다 (4=최근, 1=오래됨).
-        rfm['r_score'] = pd.qcut(rfm['recency'], 4, labels=[4, 3, 2, 1]).astype(int)
-        rfm['f_score'] = pd.qcut(rfm['frequency'].rank(method='first'), 4, labels=[1, 2, 3, 4]).astype(int)
-        rfm['m_score'] = pd.qcut(rfm['monetary'], 4, labels=[1, 2, 3, 4]).astype(int)
+        rfm['r_score'] = quartile_score(rfm['recency'], reverse=True)
+        rfm['f_score'] = quartile_score(rfm['frequency'].rank(method='first'))
+        rfm['m_score'] = quartile_score(rfm['monetary'])
 
         def assign_segment(row) -> str:
             for condition, name in RFM_SEGMENT_RULES:
@@ -117,5 +129,5 @@ class DataAnalyzer:
                     return name
             return DEFAULT_SEGMENT
 
-        rfm['segment'] = rfm.apply(assign_segment, axis=1)
+        rfm['segment'] = rfm.apply(assign_segment, axis=1) if not rfm.empty else pd.Series(index=rfm.index, dtype=str)
         return rfm.reset_index()
