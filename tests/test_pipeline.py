@@ -9,7 +9,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'src'))
 
-from pipeline import DataAnalyzer
+from pipeline import DataAnalyzer, quartile_score
 
 
 class DataAnalyzerTests(unittest.TestCase):
@@ -60,6 +60,18 @@ class DataAnalyzerTests(unittest.TestCase):
         self.assertEqual(c1['frequency'], 2)
         self.assertEqual(c1['monetary'], 300.0)
         self.assertTrue(set(rfm['segment']).issubset({'VIP', 'Loyal', 'New', 'Churned', 'Regular'}))
+
+    def test_quartile_ties(self):
+        values = pd.Series([10, 10, 10, 10])
+        self.assertEqual(quartile_score(values).nunique(), 1)
+        self.assertEqual(quartile_score(values, reverse=True).nunique(), 1)
+        self.assertTrue(quartile_score(values).between(1, 4).all())
+
+    def test_rfm_single_customer(self):
+        self.analyzer.transactions = self.analyzer.transactions.iloc[:1]
+        result = self.analyzer.calculate_rfm()
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[['r_score', 'f_score', 'm_score']].isin([1, 2, 3, 4]).all().all())
 
 
 if __name__ == '__main__':
